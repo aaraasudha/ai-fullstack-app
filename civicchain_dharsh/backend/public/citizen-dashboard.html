@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Citizen Dashboard - My Submitted Issues</title>
+  <style>
+    body{font-family:Arial,Helvetica,sans-serif;margin:20px}
+    .controls{margin-bottom:16px}
+    .issue{border:1px solid #ddd;padding:12px;margin-bottom:12px;border-radius:6px}
+    .issue img{max-width:200px;display:block;margin-top:8px}
+    .meta{color:#555;font-size:13px}
+  </style>
+</head>
+<body>
+  <h1>My Submitted Issues</h1>
+  <div class="controls">
+    <label>Paste your JWT (for demo):</label><br>
+    <input id="token" style="width:80%" placeholder="Bearer token or raw token" />
+    <button id="load">Load My Issues</button>
+  </div>
+
+  <div id="results"></div>
+
+  <script>
+    const tokenInput = document.getElementById('token');
+    const loadBtn = document.getElementById('load');
+    const results = document.getElementById('results');
+
+    // If token stored in localStorage, populate
+    if (localStorage.getItem('civic_token')) {
+      tokenInput.value = localStorage.getItem('civic_token');
+    }
+
+    loadBtn.addEventListener('click', async () => {
+      let token = tokenInput.value.trim();
+      if (!token) return alert('Please provide your JWT token');
+
+      localStorage.setItem('civic_token', token);
+
+      // allow user to paste either raw token or "Bearer <token>"
+      if (!token.toLowerCase().startsWith('bearer ')) {
+        token = 'Bearer ' + token;
+      }
+
+      results.innerHTML = 'Loading...';
+
+      try {
+        const res = await fetch('/api/issues/mine', {
+          headers: { 'Authorization': token }
+        });
+
+        if (!res.ok) {
+          const err = await res.json();
+          results.innerHTML = '<div style="color:red">Error: ' + (err.message || JSON.stringify(err)) + '</div>';
+          return;
+        }
+
+        const data = await res.json();
+        renderIssues(data.issues || []);
+      } catch (e) {
+        results.innerHTML = '<div style="color:red">Network error: ' + e.message + '</div>';
+      }
+    });
+
+    function renderIssues(issues) {
+      if (!issues.length) {
+        results.innerHTML = '<div>No issues found.</div>';
+        return;
+      }
+
+      results.innerHTML = '';
+      issues.forEach(issue => {
+        const el = document.createElement('div');
+        el.className = 'issue';
+
+        const title = document.createElement('h3');
+        title.textContent = issue.title;
+        el.appendChild(title);
+
+        const desc = document.createElement('div');
+        desc.textContent = issue.description;
+        el.appendChild(desc);
+
+        const meta = document.createElement('div');
+        meta.className = 'meta';
+        meta.textContent = `Status: ${issue.status} | Votes: ${issue.votes} | Department: ${issue.department}`;
+        el.appendChild(meta);
+
+        if (issue.image) {
+          const img = document.createElement('img');
+          img.src = '/uploads/' + issue.image;
+          el.appendChild(img);
+        }
+
+        if (issue.createdAt) {
+          const t = new Date(issue.createdAt).toLocaleString();
+          const created = document.createElement('div');
+          created.className = 'meta';
+          created.textContent = 'Submitted: ' + t;
+          el.appendChild(created);
+        }
+
+        results.appendChild(el);
+      });
+    }
+  </script>
+</body>
+</html>
